@@ -3,72 +3,170 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FastAPI Video Player</title>
+    <title>FastAPI Video Player - TikTok Style</title>
     <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
         body {
             font-family: Arial, sans-serif;
-            background-color: #f0f0f0;
-            margin: 0;
-            padding: 20px;
+            background-color: #000;
+            color: white;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
         }
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            background-color: white;
+        .sidebar {
+            width: 300px;
+            background-color: #111;
             padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            overflow-y: auto;
+            height: 100vh;
         }
-        h1 {
+        .sidebar h1 {
+            font-size: 24px;
+            margin-bottom: 30px;
             text-align: center;
-            color: #333;
         }
         .video-list {
-            margin: 20px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
         }
         .video-item {
-            padding: 10px;
-            border-bottom: 1px solid #eee;
+            padding: 15px;
+            background-color: #222;
+            border-radius: 8px;
             cursor: pointer;
-            transition: background-color 0.3s;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
         .video-item:hover {
-            background-color: #f5f5f5;
+            background-color: #333;
+            transform: translateX(5px);
         }
-        .video-player {
-            margin: 20px 0;
-            text-align: center;
+        .video-item.active {
+            background-color: #333;
+            border-left: 4px solid #165DFF;
+        }
+        .video-item-icon {
+            width: 40px;
+            height: 40px;
+            background-color: #444;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+        .video-item-info {
+            flex: 1;
+        }
+        .video-item-title {
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+        .video-item-duration {
+            font-size: 12px;
+            color: #888;
+        }
+        .main-content {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #000;
+            position: relative;
+            overflow: hidden;
+        }
+        .video-container {
+            width: 100%;
+            height: 100vh;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
         video {
             width: 100%;
-            max-width: 800px;
-            height: auto;
-            border-radius: 4px;
+            height: 100%;
+            object-fit: cover;
+        }
+        .video-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 30px;
+            background: linear-gradient(transparent, rgba(0,0,0,0.8));
+        }
+        .video-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+        .video-controls {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .control-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+        .control-btn:hover {
+            transform: scale(1.1);
         }
         .empty-state {
             text-align: center;
-            padding: 40px;
+            padding: 60px 20px;
             color: #666;
+        }
+        .scroll-hint {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            background-color: rgba(0,0,0,0.5);
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            backdrop-filter: blur(10px);
+            animation: bounce 2s infinite;
+        }
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {
+                transform: translateY(0);
+            }
+            40% {
+                transform: translateY(-10px);
+            }
+            60% {
+                transform: translateY(-5px);
+            }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <h1>FastAPI Video Player</h1>
-        
-        <div class="video-player">
-            <video id="player" controls>
-                <source id="video-source" src="" type="video/mp4">
-                Your browser does not support the video tag.
-            </video>
-        </div>
-        
-        <h2>Available Videos</h2>
+    <div class="sidebar">
+        <h1>Video Player</h1>
         <div class="video-list" id="video-list">
             {% if videos %}
                 {% for video in videos %}
-                    <div class="video-item" onclick="playVideo('{{ video }}')">
-                        {{ video }}
+                    <div class="video-item" data-video="{{ video }}" onclick="playVideo('{{ video }}')">
+                        <div class="video-item-icon">▶</div>
+                        <div class="video-item-info">
+                            <div class="video-item-title">{{ video }}</div>
+                            <div class="video-item-duration">Video</div>
+                        </div>
                     </div>
                 {% endfor %}
             {% else %}
@@ -79,20 +177,88 @@
         </div>
     </div>
     
+    <div class="main-content">
+        <div class="video-container" id="video-container">
+            <video id="player" controls autoplay muted>
+                <source id="video-source" src="" type="video/mp4">
+                Your browser does not support the video tag.
+            </video>
+            <div class="video-overlay">
+                <div class="video-title" id="video-title">Select a video</div>
+                <div class="video-controls">
+                    <button class="control-btn" onclick="togglePlay()">⏸</button>
+                    <button class="control-btn" onclick="previousVideo()">⏮</button>
+                    <button class="control-btn" onclick="nextVideo()">⏭</button>
+                </div>
+            </div>
+            <div class="scroll-hint">Scroll to change video</div>
+        </div>
+    </div>
+    
     <script>
+        let currentVideoIndex = 0;
+        let videos = [];
+        
         function playVideo(videoName) {
             const player = document.getElementById('player');
             const source = document.getElementById('video-source');
+            const videoTitle = document.getElementById('video-title');
+            
             source.src = `/video/${encodeURIComponent(videoName)}`;
+            videoTitle.textContent = videoName;
             player.load();
             player.play();
+            
+            // Update active video item
+            document.querySelectorAll('.video-item').forEach(item => {
+                item.classList.remove('active');
+                if (item.dataset.video === videoName) {
+                    item.classList.add('active');
+                    currentVideoIndex = videos.indexOf(videoName);
+                }
+            });
         }
+        
+        function togglePlay() {
+            const player = document.getElementById('player');
+            if (player.paused) {
+                player.play();
+            } else {
+                player.pause();
+            }
+        }
+        
+        function previousVideo() {
+            if (videos.length > 0) {
+                currentVideoIndex = (currentVideoIndex - 1 + videos.length) % videos.length;
+                playVideo(videos[currentVideoIndex]);
+            }
+        }
+        
+        function nextVideo() {
+            if (videos.length > 0) {
+                currentVideoIndex = (currentVideoIndex + 1) % videos.length;
+                playVideo(videos[currentVideoIndex]);
+            }
+        }
+        
+        // Mouse scroll to change video
+        document.addEventListener('wheel', function(e) {
+            if (e.deltaY > 0) {
+                nextVideo();
+            } else {
+                previousVideo();
+            }
+        });
         
         // Auto-play first video if available
         window.onload = function() {
+            // Get all videos
             const videoItems = document.querySelectorAll('.video-item');
-            if (videoItems.length > 0) {
-                videoItems[0].click();
+            videos = Array.from(videoItems).map(item => item.dataset.video);
+            
+            if (videos.length > 0) {
+                playVideo(videos[0]);
             }
         };
     </script>
