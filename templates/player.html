@@ -293,12 +293,43 @@
             sidebar.classList.toggle('collapsed');
         }
         
+        // Format duration to MM:SS
+        function formatDuration(seconds) {
+            if (isNaN(seconds)) return '0:00';
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+        
+        // Calculate video durations
+        function calculateVideoDurations() {
+            videos.forEach((videoName, index) => {
+                const video = document.createElement('video');
+                video.src = `/video/${encodeURIComponent(videoName)}`;
+                
+                video.addEventListener('loadedmetadata', function() {
+                    const duration = formatDuration(video.duration);
+                    const durationElements = document.querySelectorAll('.video-item-duration');
+                    if (durationElements[index]) {
+                        durationElements[index].textContent = duration;
+                    }
+                });
+                
+                video.addEventListener('error', function() {
+                    const durationElements = document.querySelectorAll('.video-item-duration');
+                    if (durationElements[index]) {
+                        durationElements[index].textContent = '0:00';
+                    }
+                });
+            });
+        }
+        
         // Auto-play first video if available
         window.onload = function() {
             // Get all videos
             const videoItems = document.querySelectorAll('.video-item');
             videos = Array.from(videoItems).map(item => item.dataset.video);
-            
+            calculateVideoDurations();
             if (videos.length > 0) {
                 playVideo(videos[0]);
             }
